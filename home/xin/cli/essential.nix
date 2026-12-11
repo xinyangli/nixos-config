@@ -8,21 +8,25 @@ let
   inherit (config.my-lib.settings) vaultwardenUrl idpUrl;
 in
 {
-  home.packages = with pkgs; [
-    dig
-    file
-    unar
-    tree
-    wget
-    tmux
-    iputils
-    jq
-    dust # du + rust
-    fd
-    ripgrep
-    grc
-  ];
-  nix.package = pkgs.nixVersions.latest;
+  home.packages =
+    with pkgs;
+    [
+      dig
+      file
+      unar
+      tree
+      wget
+      tmux
+      jq
+      dust # du + rust
+      fd
+      ripgrep
+      grc
+    ]
+    ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+      iputils
+    ];
+  nix.package = lib.mkDefault pkgs.nixVersions.latest;
   nix.settings = {
     experimental-features = [
       "nix-command"
@@ -33,6 +37,12 @@ in
 
   programs.opkssh = {
     enable = true;
+    # Tests shell out to ssh, which is not in the darwin build sandbox
+    package =
+      if pkgs.stdenv.hostPlatform.isDarwin then
+        pkgs.opkssh.overrideAttrs { doCheck = false; }
+      else
+        pkgs.opkssh;
     settings = {
       default_provider = "kanidm";
       providers = [
@@ -70,7 +80,7 @@ in
     settings = {
       email = "lixinyang411@gmail.com";
       base_url = vaultwardenUrl;
-      pinentry = pkgs.pinentry-gnome3;
+      pinentry = if pkgs.stdenv.hostPlatform.isDarwin then pkgs.pinentry_mac else pkgs.pinentry-gnome3;
     };
   };
   programs.nix-your-shell = {
@@ -81,7 +91,7 @@ in
   programs.tmux.enable = true;
   programs.fish = {
     enable = true;
-    shellAliases = {
+    shellAliases = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
       sctl = "systemctl --user";
       ssctl = "sudo systemctl";
       jctl = "journalctl --user";
@@ -121,8 +131,21 @@ in
           set -l date_time (date "+%Y-%m-%d %H:%M")
           set -l up_time (w | head -1 | string replace -r "\d{2}:\d{2}:\d{2} " "")
 
-          set -l mem_total (string match -r 'MemTotal:\s+(\d+)' < /proc/meminfo)[2]
-          set -l mem_avail (string match -r 'MemAvailable:\s+(\d+)' < /proc/meminfo)[2]
+          set -l mem_total
+          set -l mem_avail
+          if test -r /proc/meminfo
+              set mem_total (string match -r 'MemTotal:\s+(\d+)' < /proc/meminfo)[2]
+              set mem_avail (string match -r 'MemAvailable:\s+(\d+)' < /proc/meminfo)[2]
+          else
+              # macOS: approximate MemAvailable with free + inactive + speculative pages
+              set -l page_kb (math (sysctl -n hw.pagesize) / 1024)
+              set -l vm (vm_stat)
+              set mem_total (math (sysctl -n hw.memsize) / 1024)
+              set -l free (string match -r 'Pages free:\s+(\d+)' $vm)[2]
+              set -l inactive (string match -r 'Pages inactive:\s+(\d+)' $vm)[2]
+              set -l speculative (string match -r 'Pages speculative:\s+(\d+)' $vm)[2]
+              set mem_avail (math "$page_kb * ($free + $inactive + $speculative)")
+          end
 
           set -l mem_used_pct (math -s0 "100 * (1 - $mem_avail / $mem_total)")
           set -l mem_total_gb (math -s1 "$mem_total / 1024 / 1024")
@@ -167,7 +190,7 @@ in
     autoEnable = true;
     accent = "peach";
     flavor = "mocha";
-    gtk.icon.enable = true;
+    gtk.icon.enable = pkgs.stdenv.hostPlatform.isLinux;
     firefox.enable = false;
     fcitx5 = {
       # See https://github.com/nix-community/home-manager/issues/5982#issuecomment-2822054196

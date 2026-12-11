@@ -11,6 +11,16 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    nix-darwin = {
+      url = "github:nix-darwin/nix-darwin/master";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    paneru = {
+      url = "github:karinushka/paneru";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     nix-vscode-extensions = {
       url = "github:nix-community/nix-vscode-extensions";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -132,6 +142,8 @@
       self,
       nixpkgs,
       home-manager,
+      nix-darwin,
+      paneru,
       nixos-hardware,
       sops-nix,
       run0-sudo-shim,
@@ -347,6 +359,29 @@
             ]
             ++ modules;
         };
+      mkDarwin =
+        {
+          hostname,
+          user,
+          modules ? [ ],
+        }:
+        nix-darwin.lib.darwinSystem {
+          modules = [
+            mylibModule
+            overlayModule
+            ./machines/${hostname}
+            home-manager.darwinModules.home-manager
+            {
+              home-manager = {
+                sharedModules = sharedHmModules ++ [ paneru.homeModules.paneru ];
+                useGlobalPkgs = true;
+                useUserPackages = true;
+                users.${user} = ./home/xin/darwin;
+              };
+            }
+          ]
+          ++ modules;
+        };
       # TODO:
       mkColmenaHive =
         {
@@ -529,6 +564,13 @@
           };
         };
 
+      darwinConfigurations = {
+        canva-mbp = mkDarwin {
+          hostname = "canva-mbp";
+          user = "cyrusli";
+        };
+      };
+
       nixosConfigurations = {
         cinnabar = mkNixos {
           hostname = "cinnabar";
@@ -624,19 +666,22 @@
 
         devShells = {
           default = pkgs.mkShell {
-            packages = with pkgs; [
-              colmena.packages.${system}.colmena
-              nix
-              git
-              sops
-              nix-output-monitor
-              nil
-              nvd
-              nh
-              python3WithTools
-              sbctl
-              nixd
-            ];
+            packages =
+              with pkgs;
+              [
+                colmena.packages.${system}.colmena
+                nix
+                git
+                sops
+                nix-output-monitor
+                nil
+                nvd
+                nh
+                python3WithTools
+                nixd
+              ]
+              # Secure Boot keys, for the NixOS machines
+              ++ lib.optionals stdenv.hostPlatform.isLinux [ sbctl ];
           };
         };
 

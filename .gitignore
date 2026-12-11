@@ -7,3 +7,5 @@ result-*
 /config/zellij/*.bak
 config/agents/*
 **/__pycache__/**
+# omp's lock beside its config
+config/omp/config.yml.lock

@@ -1,0 +1,40 @@
+--- a/src/platform/input.rs	2026-12-10 16:26:11
++++ b/src/platform/input.rs	2026-12-10 16:26:11
+@@ -1103,7 +1103,7 @@
+             return false;
+         };
+ 
+-        let mask = get_modifiers(eventflags);
++        let mask = get_key_modifiers(eventflags);
+ 
+         // On a native fullscreen space, keybindings are still intercepted so
+         // that paneru can actively switch back to the previous workspace.
+@@ -1178,6 +1178,28 @@
+         .fold(get_modifiers(eventflags), |modifiers, (group, flag)| {
+             if !modifiers.intersects(*group) && eventflags.0 & flag != 0 {
+                 modifiers | *group
++            } else {
++                modifiers
++            }
++        })
++}
++
++// Remote input tools (e.g. lan-mouse) post key events whose modifiers carry only the
++// group flag, without a left or right flag. Treat such a modifier as the left key so
++// side-specific bindings like `lcmd - h` still match.
++fn get_key_modifiers(eventflags: CGEventFlags) -> Modifiers {
++    const GROUP_FLAGS: [(Modifiers, Modifiers, u64); 4] = [
++        (Modifiers::ALT, Modifiers::LALT, CGEventFlags::MaskAlternate.0),
++        (Modifiers::SHIFT, Modifiers::LSHIFT, CGEventFlags::MaskShift.0),
++        (Modifiers::CMD, Modifiers::LCMD, CGEventFlags::MaskCommand.0),
++        (Modifiers::CTRL, Modifiers::LCTRL, CGEventFlags::MaskControl.0),
++    ];
++
++    GROUP_FLAGS
++        .iter()
++        .fold(get_modifiers(eventflags), |modifiers, (group, left, flag)| {
++            if !modifiers.intersects(*group) && eventflags.0 & flag != 0 {
++                modifiers | *left
+             } else {
+                 modifiers
+             }
