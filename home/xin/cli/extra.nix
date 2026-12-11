@@ -5,31 +5,41 @@
   ...
 }:
 let
+  cfg = config.custom-hm.cli.extra;
   configDir = "${config.my-lib.flakePath config}/config";
 in
 {
-  home.packages =
-    with pkgs;
-    [
-      ffmpeg
-      rclone
+  options.custom-hm.cli.extra.includeHeavyPackages = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = "Include large optional packages (ffmpeg, coder, nixvim with TeXLive).";
+  };
 
-      # Fancy new tools!
-      httpie
-      curlie
-      bat
-      btop
-      procs
-      rust-parallel
-      tealdeer
-      git-absorb
-    ]
-    ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
-      # For work; on macOS coder is provisioned by the company tooling
-      coder
-      # TODO: pulls in a full texlive on darwin, enable once that is trimmed
-      nixvim
-    ];
+  config = {
+    home.packages =
+      with pkgs;
+      [
+        rclone
+
+        # Fancy new tools!
+        httpie
+        curlie
+        bat
+        btop
+        procs
+        rust-parallel
+        tealdeer
+        git-absorb
+      ]
+      ++ lib.optionals cfg.includeHeavyPackages [
+        ffmpeg
+      ]
+      ++ lib.optionals (cfg.includeHeavyPackages && pkgs.stdenv.hostPlatform.isLinux) [
+        # For work; on macOS coder is provisioned by the company tooling
+        coder
+        # TODO: pulls in a full texlive on darwin, enable once that is trimmed
+        nixvim
+      ];
 
   services.ssh-agent = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
     let
@@ -170,4 +180,5 @@ in
       stdlib = changeCacheDir;
       nix-direnv.enable = true;
     };
+  };
 }

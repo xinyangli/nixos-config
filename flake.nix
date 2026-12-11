@@ -562,6 +562,24 @@
             ]
             ++ sharedHmModules;
           };
+          "xin-devbox" = home-manager.lib.homeManagerConfiguration {
+            pkgs = import nixpkgs {
+              system = "x86_64-linux";
+              config = {
+                allowUnfree = true;
+              };
+            };
+            modules = [
+              ./home/xin/devbox.nix
+              ./modules/home-manager
+              overlayModule
+              {
+                # Use llm-agents' own package output so omp hits cache.numtide.com directly
+                custom-hm.omp.package = llm-agents.packages.x86_64-linux.omp;
+              }
+            ]
+            ++ sharedHmModules;
+          };
         };
 
       darwinConfigurations = {
@@ -620,6 +638,7 @@
             "xin-x86_64-minimal-cli"
             "xin-x86_64-full-cli"
             "xin-x86_64-vibe-coding"
+            "xin-devbox"
           ];
 
           homeConfigurationJobs = builtins.listToAttrs (
