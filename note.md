@@ -2,6 +2,23 @@
 
 Demonstrate disk usage by nix-store path.
 
+## Devbox bootstrap
+
+Rebuild an ephemeral Linux devbox (installs Nix if missing, supports rootless fallback, enables flakes, and runs Home Manager with `-b` backups):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/xinyangli/nixos-config/deploy-next/scripts/bootstrap-devbox.sh | bash
+```
+
+If Nix is already installed and you want to activate directly:
+
+```sh
+nix run --extra-experimental-features "nix-command flakes" github:nix-community/home-manager -- \
+  switch --flake github:xinyangli/nixos-config#xin-devbox --impure -b hm-bak
+```
+
+Optional machine-local / corp overrides stay out of git in `~/.config/devbox/env` (read by `bootstrap-devbox.sh`, e.g. `DEVBOX_NIX_EXTRA_SUBSTITUTERS`, `DEVBOX_GIT_EMAIL`, `DEVBOX_FLAKE`), `~/.config/git/config.local`, and `~/.config/devbox/{bashrc.local,config.local.fish}`.
+
 ## Tools
 
 - new sops key should be added by using `sops updatekeys`
