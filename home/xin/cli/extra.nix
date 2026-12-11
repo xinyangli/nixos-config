@@ -8,27 +8,30 @@ let
   configDir = "${config.my-lib.flakePath config}/config";
 in
 {
-  home.packages = with pkgs; [
-    ffmpeg
-    rclone
+  home.packages =
+    with pkgs;
+    [
+      ffmpeg
+      rclone
 
-    # For work
-    coder
+      # Fancy new tools!
+      httpie
+      curlie
+      bat
+      btop
+      procs
+      rust-parallel
+      tealdeer
+      git-absorb
+    ]
+    ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+      # For work; on macOS coder is provisioned by the company tooling
+      coder
+      # TODO: pulls in a full texlive on darwin, enable once that is trimmed
+      nixvim
+    ];
 
-    # Fancy new tools!
-    httpie
-    curlie
-    bat
-    btop
-    procs
-    rust-parallel
-    tealdeer
-    git-absorb
-
-    nixvim
-  ];
-
-  services.ssh-agent =
+  services.ssh-agent = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
     let
       p = pkgs.tpm2-pkcs11.override { fapiSupport = false; };
     in
@@ -38,7 +41,8 @@ in
         "/run/current-system/sw/lib/*"
         "${p}/lib/*"
       ];
-    };
+    }
+  );
 
   # == Terminal enhancement ==
   programs.nix-index-database.comma.enable = true;
